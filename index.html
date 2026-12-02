@@ -427,26 +427,167 @@ function allClues(P,loop){
   }
   return {ct,cn};
 }
-/* opts: {W,H,seed,fill,keep,budget}. Returns a puzzle with a unique solution. */
+/* ---------- Logic solver: deduction only (no guessing, no backtracking) ----------
+   Level 1: direct rules (dot degrees, clue arithmetic, no premature loops).
+   Level 2: also "probing": assume an edge, and if the direct rules then contradict, the opposite is forced. */
+function propagate(P,ct,cn,e){
+  const {N,ne,ed,nd,ends}=P;
+  if(!P._c1){P._c1=new Int16Array(ne);P._c0=new Int16Array(ne);P._pid=new Int16Array(N);P._mate=new Int16Array(N)}
+  const c1=P._c1,c0=P._c0;
+  let changed=true;
+  const set=(x,v)=>{if(e[x]===v)return true;if(e[x]!==2)return false;e[x]=v;changed=true;return true};
+
+  /* every clue arm option for one clue dot; forces edges common to all feasible options */
+  function clueRule(i){
+    const type=ct[i],n=cn[i],touched=[];let combos=0;
+    const st=d=>{const x=ed[i*4+d];return x<0?0:e[x]};
+    const armOK=(d,len)=>{
+      let c=i;
+      for(let k=0;k<len;k++){const x=ed[c*4+d];if(x<0||e[x]===0)return false;c=nd[c*4+d]}
+      const x=ed[c*4+d];return !(x>=0&&e[x]===1);
+    };
+    const tally=(x,v)=>{if(!c1[x]&&!c0[x])touched.push(x);if(v)c1[x]++;else c0[x]++};
+    const record=(d1,l1,d2,l2)=>{
+      combos++;
+      for(let dir=0;dir<4;dir++){const x=ed[i*4+dir];if(x>=0)tally(x,dir===d1||dir===d2?1:0)}
+      for(const [d,l] of [[d1,l1],[d2,l2]]){
+        let c=i;
+        for(let k=0;k<l;k++){const x=ed[c*4+d];if(k>=1)tally(x,1);c=nd[c*4+d]}
+        const x=ed[c*4+d];if(x>=0)tally(x,0);
+      }
+    };
+    if(type===1){
+      for(let ax=0;ax<2;ax++){
+        const a=ax?0:3,b=ax?2:1,x=ax?3:0,y=ax?1:2;
+        if(st(x)===1||st(y)===1)continue;
+        for(let la=1;la<n;la++){const lb=n-la;if(armOK(a,la)&&armOK(b,lb))record(a,la,b,lb)}
+      }
+    }else{
+      for(let h=0;h<2;h++){const hd=h?1:3,ho=h?3:1;
+        for(let v=0;v<2;v++){const vd=v?2:0,vo=v?0:2;
+          if(st(ho)===1||st(vo)===1)continue;
+          for(let lh=1;lh<n;lh++){const lv=n-lh;if(armOK(hd,lh)&&armOK(vd,lv))record(hd,lh,vd,lv)}
+        }}
+    }
+    let ok=combos>0;
+    if(ok)for(const x of touched){
+      if(c1[x]===combos&&!set(x,1)){ok=false;break}
+      if(c0[x]===combos&&!set(x,0)){ok=false;break}
+    }
+    for(const x of touched){c1[x]=0;c0[x]=0}
+    return ok;
+  }
+
+  /* loop rule: no ring may close early, and a closing edge must leave no clue or edge outside it */
+  function loopRule(){
+    const pid=P._pid,mate=P._mate;pid.fill(0);
+    const deg=new Uint8Array(N);let total=0;
+    for(let k=0;k<ne;k++)if(e[k]===1){deg[ends[k*2]]++;deg[ends[k*2+1]]++;total++}
+    const plen=[0];let np=0;
+    for(let i=0;i<N;i++)if(deg[i]===1&&!pid[i]){
+      np++;let prev=-1,cur=i,len=0;pid[i]=np;
+      for(;;){
+        let nx=-1,nc=-1;
+        for(let d=0;d<4;d++){const x=ed[cur*4+d];if(x>=0&&e[x]===1&&x!==prev){nx=x;nc=nd[cur*4+d];break}}
+        if(nx<0)break;len++;prev=nx;cur=nc;pid[cur]=np;
+        if(len>N+1)return false;   // a dot with 3+ lines can send the walk around in circles: contradiction
+      }
+      mate[i]=cur;mate[cur]=i;plen.push(len);
+    }
+    // a ring already closed must be the whole answer
+    for(let i=0;i<N;i++)if(deg[i]===2&&!pid[i]){
+      np++;let len=0,start=i,cur=i,prev=-1;
+      do{
+        let nx=-1,nc=-1;
+        for(let d=0;d<4;d++){const x=ed[cur*4+d];if(x>=0&&e[x]===1&&x!==prev){nx=x;nc=nd[cur*4+d];break}}
+        if(nx<0)return false;
+        len++;pid[cur]=np;prev=nx;cur=nc;
+      }while(cur!==start&&len<=N);
+      if(len!==total)return false;
+      for(let c=0;c<N;c++)if(ct[c]&&pid[c]!==np)return false;
+      for(let k=0;k<ne;k++)if(e[k]===2&&!set(k,0))return false;
+      return true;
+    }
+    for(let k=0;k<ne;k++)if(e[k]===2){
+      const a=ends[k*2],b=ends[k*2+1];
+      if(deg[a]===1&&deg[b]===1&&mate[a]===b){
+        const p=pid[a];let ok=plen[p]===total;
+        if(ok)for(let c=0;c<N;c++)if(ct[c]&&pid[c]!==p){ok=false;break}
+        if(!ok&&!set(k,0))return false;
+      }
+    }
+    return true;
+  }
+
+  while(changed){
+    changed=false;
+    for(let i=0;i<N;i++){
+      let p=0,u=0;const un=[];
+      for(let d=0;d<4;d++){const x=ed[i*4+d];if(x<0)continue;if(e[x]===1)p++;else if(e[x]===2){u++;un.push(x)}}
+      const clue=ct[i]!==0;
+      if(p>2)return false;
+      if(p===2){for(const x of un)if(!set(x,0))return false;}
+      else if(p+u===2&&(p>0||clue)){for(const x of un)if(!set(x,1))return false}
+      else if(p+u<2){if(p>0||clue)return false;for(const x of un)if(!set(x,0))return false}
+      if(clue&&!clueRule(i))return false;
+    }
+    if(!loopRule())return false;
+  }
+  return true;
+}
+
+/* Returns {status:'solved'|'stuck'|'bad', probes, edges}. maxLevel 1 = direct rules only, 2 = plus probing. */
+function solveLogic(P,ct,cn,maxLevel){
+  const e=new Uint8Array(P.ne).fill(2);
+  if(!propagate(P,ct,cn,e))return {status:'bad',probes:0};
+  let probes=0;
+  for(;;){
+    let unk=-1;for(let k=0;k<P.ne;k++)if(e[k]===2){unk=k;break}
+    if(unk<0){
+      const v=validate(P,e,ct,cn);
+      return {status:v.ok?'solved':'bad',probes,edges:Array.from(e)};
+    }
+    if(maxLevel<2)return {status:'stuck',probes};
+    let progress=false;
+    for(let k=0;k<P.ne;k++){
+      if(e[k]!==2)continue;
+      for(let v=1;v>=0;v--){
+        const t=e.slice();t[k]=v;
+        if(!propagate(P,ct,cn,t)){
+          e[k]=1-v;probes++;
+          if(!propagate(P,ct,cn,e))return {status:'bad',probes};
+          progress=true;break;
+        }
+      }
+    }
+    if(!progress)return {status:'stuck',probes};
+  }
+}
+
+/* opts: {W,H,seed,fill,keep,level,probes}. Returns a puzzle that logic alone can finish (so it is unique).
+   level 1 = direct rules only; level 2 = also "what if" probing, at most `probes` forced deductions by probing. */
 function generate(o){
-  const P=makeGrid(o.W,o.H),rng=mulberry32(o.seed>>>0),budget=o.budget||80000;
-  for(let attempt=0;attempt<200;attempt++){
+  const P=makeGrid(o.W,o.H),rng=mulberry32(o.seed>>>0),level=o.level||2,maxProbes=o.probes==null?1e9:o.probes;
+  const fine=(ct,cn)=>{const r=solveLogic(P,ct,cn,level);return r.status==='solved'&&r.probes<=maxProbes};
+  for(let attempt=0;attempt<400;attempt++){
     const loop=randLoop(P,rng,o.fill||0.6);
     if(!loop)continue;
     const {ct,cn}=allClues(P,loop);
-    let r=solve(P,ct,cn,2,budget);
-    if(r.count!==1||r.over)continue;
+    if(!fine(ct,cn))continue;
     const dots=[];for(let i=0;i<P.N;i++)if(ct[i])dots.push(i);
     shuffle(dots,rng);
     let n=dots.length;const minKeep=Math.ceil(n*(o.keep||0));
     for(const d of dots){
       if(n<=minKeep)break;
       const t=ct[d],m=cn[d];ct[d]=0;cn[d]=0;
-      r=solve(P,ct,cn,2,budget);
-      if(r.count===1&&!r.over)n--;else{ct[d]=t;cn[d]=m}
+      if(fine(ct,cn))n--;else{ct[d]=t;cn[d]=m}
     }
     if(n<4)continue;
-    return {W:o.W,H:o.H,ct:Array.from(ct),cn:Array.from(cn),sol:Array.from(loop),seed:o.seed};
+    const fin=solveLogic(P,ct,cn,level);
+    if(!fin.edges||!fin.edges.every((v,i)=>v===loop[i]))continue;
+    const chk=solve(P,ct,cn,2,o.budget||60000);       // independent cross-check by exhaustive search
+    if(!chk.over&&chk.count!==1)continue;
+    return {W:o.W,H:o.H,ct:Array.from(ct),cn:Array.from(cn),sol:Array.from(loop),seed:o.seed,level:fin.probes?2:1,probes:fin.probes};
   }
   return null;
 }
@@ -457,16 +598,16 @@ function generate(o){
 (()=>{
 'use strict';
 const coreText=document.getElementById('core-src').textContent;
-const core=new Function(coreText+';return {mulberry32,hashStr,makeGrid,solve,validate,generate,clueOK,runBounds}')();
+const core=new Function(coreText+';return {mulberry32,hashStr,makeGrid,solve,validate,generate,clueOK,runBounds,solveLogic}')();
 
 /* ---------- config ---------- */
 const DIFFS={
-  easy:  {label:'Easy',   W:6, H:6, keep:.65,fill:.62,lvl:1,note:'6 × 6 dots'},
-  medium:{label:'Medium', W:8, H:8, keep:.38,fill:.60,lvl:2,note:'8 × 8 dots'},
-  hard:  {label:'Hard',   W:10,H:10,keep:0,  fill:.58,lvl:3,note:'10 × 10 dots'}
+  easy:  {label:'Easy',   W:6, H:6, keep:.65,fill:.62,lvl:1,level:1,          note:'6 × 6 dots'},
+  medium:{label:'Medium', W:8, H:8, keep:.38,fill:.60,lvl:2,level:2,probes:4,note:'8 × 8 dots'},
+  hard:  {label:'Hard',   W:10,H:10,keep:0,  fill:.58,lvl:3,level:2,          note:'10 × 10 dots'}
 };
 const SIZES={
-  mini:  {label:'Mini',   W:5, H:5, keep:.7, fill:.62,note:'5 × 5'},
+  mini:  {label:'Mini',   W:5, H:5, keep:.7, fill:.62,level:1,note:'5 × 5'},
   easy:  {label:'Easy',   ...DIFFS.easy,note:'6 × 6'},
   medium:{label:'Medium', ...DIFFS.medium,note:'8 × 8'},
   hard:  {label:'Hard',   ...DIFFS.hard,note:'10 × 10'}
@@ -500,7 +641,9 @@ function gen(opts){
   p.cancel=()=>{dead=true;if(worker)worker.terminate()};
   return p;
 }
-const cfgFor=(c,seed)=>({W:c.W,H:c.H,keep:c.keep,fill:c.fill,seed});
+const cfgFor=(c,seed)=>({W:c.W,H:c.H,keep:c.keep,fill:c.fill,level:c.level,probes:c.probes,seed});
+/* Daily keys carry the generator version: puzzles from v1 could need guessing, v2 are always solvable by logic. */
+const dKey=(day,diff)=>`d2:${day}:${diff}`;
 const dailySeed=(date,diff)=>core.hashStr(`shingoki|${date}|${diff}`);
 
 /* ---------- state ---------- */
@@ -525,7 +668,7 @@ const ARCHIVE_START='2026-12-01';           // first day with a daily puzzle
 let viewDay=null;                            // which day's dailies the home screen shows
 const parseDay=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
 const dayLabel=(k,o)=>parseDay(k).toLocaleDateString(undefined,o||{weekday:'short',month:'short',day:'numeric'});
-const savedDaily=(day,k)=>store.get(`save:d:${day}:${k}`,null);
+const savedDaily=(day,k)=>store.get(`save:${dKey(day,k)}`,null);
 const solvedCount=day=>Object.keys(DIFFS).filter(k=>{const v=savedDaily(day,k);return v&&v.done}).length;
 function renderHome(){
   const now=new Date(),today=dayKey(now);
@@ -574,7 +717,7 @@ function renderHome(){
 const prefetching={};
 function prefetchDaily(day){
   Object.keys(DIFFS).forEach(k=>{
-    const key=`d:${day}:${k}`;
+    const key=dKey(day,k);
     if(store.get('pz:'+key,null)||prefetching[key])return;
     prefetching[key]=gen(cfgFor(DIFFS[k],dailySeed(day,k))).then(pz=>{if(pz)store.set('pz:'+key,pz);delete prefetching[key];return pz});
   });
@@ -583,7 +726,7 @@ function prefetchDaily(day){
 /* ---------- GAME: start ---------- */
 function show(view){$('#home').hidden=view!=='home';$('#game').hidden=view!=='game';window.scrollTo(0,0)}
 async function openDaily(diff,day){
-  day=day||viewDay||dayKey();const key=`d:${day}:${diff}`;
+  day=day||viewDay||dayKey();const key=dKey(day,diff);
   await startGame({key,mode:'daily',diff,date:day,title:`${DIFFS[diff].label} · Daily`,sub:dayLabel(day)+' · '+DIFFS[diff].note,
     make:async()=>store.get('pz:'+key,null)||(prefetching[key]?await prefetching[key]:null)||await (G.job=gen(cfgFor(DIFFS[diff],dailySeed(day,diff))))});
 }
