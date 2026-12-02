@@ -11,7 +11,7 @@ The puzzle checks itself the moment the loop is right. A coral number or line me
 
 ## Modes
 
-- **Daily:** three puzzles (Easy 6x6, Medium 8x8, Hard 10x10 dots), the same for everyone on a given date.
+- **Daily:** three puzzles (Easy 6x6, Medium 8x8, Hard 10x10 dots), the same for everyone on a given date. Past days stay playable from the day strip or the date picker; only a puzzle finished on its own day counts toward the streak.
 - **Endless:** Mini, Easy, Medium and Hard, a fresh puzzle every time.
 
 Progress, timers and streaks are saved in your browser (`localStorage`). Nothing is sent anywhere.

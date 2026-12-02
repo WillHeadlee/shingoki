@@ -14,6 +14,7 @@
 :root{
   --moss:#1E513B; --cream:#F2EDE2; --bark:#261912; --coral:#CE6547; --mist:#EAF0EC; --sage:#8B9E90;
   --moss-hover:#18432f;
+  --moss-lit:#3A9566;                      /* lighter Moss: ~3.2:1 on Cream, ~4.5:1 on Espresso */
   --surface:#F6F9F7;                       /* board surface: a lighter tint of Mist */
   --ink-2:color-mix(in srgb,var(--bark) 68%,var(--mist));
   --line:color-mix(in srgb,var(--bark) 12%,transparent);
@@ -57,6 +58,23 @@ h1,h2,h3,p{margin:0}
 .chip i{width:10px;height:10px;border-radius:50%;background:var(--moss);display:block}
 .chip.off i{background:var(--sage)}
 .cards{display:grid;gap:12px}
+.seclt{display:flex;align-items:center;gap:10px}
+.cal{position:relative;width:40px;height:40px;border-radius:12px;overflow:hidden}
+.cal input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
+.cal svg{pointer-events:none;width:20px;height:20px}
+.days{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 12px;padding:2px 16px 8px;scrollbar-width:none;scroll-snap-type:x proximity}
+.days::-webkit-scrollbar{display:none}
+.day{flex:0 0 auto;width:58px;padding:9px 0 9px;border-radius:16px;border:1.5px solid var(--line);background:var(--cream);text-align:center;scroll-snap-align:center;display:grid;gap:1px;justify-items:center;transition:transform .12s,background .15s}
+.day:active{transform:scale(.96)}
+.day small{font-size:11px;font-weight:700;color:var(--ink-2);text-transform:uppercase;letter-spacing:.05em}
+.day b{font:700 21px var(--serif);line-height:1.15}
+.dp{display:flex;gap:3px;margin-top:4px}
+.dp i{width:7px;height:7px;border-radius:50%;border:1.5px solid var(--sage);display:block}
+.dp i.on{background:var(--moss);border-color:var(--moss)}
+.day[aria-pressed="true"]{background:var(--moss);border-color:var(--moss);color:var(--cream)}
+.day[aria-pressed="true"] small{color:color-mix(in srgb,var(--cream) 82%,var(--moss))}
+.day[aria-pressed="true"] .dp i{border-color:color-mix(in srgb,var(--cream) 70%,var(--moss))}
+.day[aria-pressed="true"] .dp i.on{background:var(--cream);border-color:var(--cream)}
 .daily{width:100%;text-align:left;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:16px;padding:16px 18px;min-height:84px;transition:transform .15s,box-shadow .15s}
 .daily:hover{transform:translateY(-2px);box-shadow:0 2px 4px rgba(38,25,18,.06),0 14px 28px -14px rgba(38,25,18,.28)}
 .daily:active{transform:scale(.99)}
@@ -89,11 +107,11 @@ h1,h2,h3,p{margin:0}
 .boardwrap{margin:14px auto 0;width:min(100%,calc(100dvh - 330px));min-width:min(100%,300px);max-width:100%}
 .board{position:relative;aspect-ratio:1;background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);overflow:hidden;touch-action:none}
 .board svg{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;outline:none}
-.board svg:focus-visible{outline:3px solid var(--moss);outline-offset:-3px;border-radius:22px}
+.board svg:focus,.board svg:focus-visible{outline:none}
 .loading{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;color:var(--ink-2);font-weight:500;background:var(--surface)}
 .spin{width:38px;height:38px;border-radius:50%;border:4px solid color-mix(in srgb,var(--sage) 35%,transparent);border-top-color:var(--moss);animation:spin 0.9s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-.tools{margin-top:12px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tools{margin-top:12px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .tool{min-height:52px;border-radius:14px;border:1px solid var(--line);background:var(--cream);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12.5px;font-weight:600;transition:transform .12s,background .15s}
 .tool:hover:not([disabled]){background:#ebe5d6}
 .tool:active:not([disabled]){transform:scale(.96)}
@@ -110,6 +128,11 @@ h1,h2,h3,p{margin:0}
 .num{font-family:var(--serif);font-weight:700;text-anchor:middle;font-variant-numeric:lining-nums;font-feature-settings:'lnum' 1,'tnum' 0}
 .num-w{fill:var(--bark)} .num-b{fill:var(--cream)}
 .num.bad{fill:var(--coral)}
+.num-w.good,.num-b.good{fill:var(--moss-lit)}
+.hintedge{animation:flash .9s ease-out 1}
+.ghost{stroke:var(--coral);animation:fade .8s ease-out forwards;pointer-events:none}
+@keyframes flash{0%{stroke-width:30;opacity:.4}100%{stroke-width:15;opacity:1}}
+@keyframes fade{from{opacity:1}to{opacity:0}}
 .edge.bad{stroke:var(--coral)}
 .edge,.num{transition:stroke .15s,fill .15s}
 .cursor{fill:none;stroke:var(--moss);stroke-width:5;opacity:.75}
@@ -117,6 +140,8 @@ h1,h2,h3,p{margin:0}
 .win .edge{animation:glow 1.1s ease-in-out 2}
 @keyframes glow{40%{stroke-width:22}}
 
+/* confetti: a top-layer popover, so it paints above the win dialog */
+#confetti{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;pointer-events:none;overflow:visible}
 /* dialogs */
 dialog{border:0;border-radius:24px;padding:0;background:var(--cream);color:var(--bark);width:min(92vw,460px);box-shadow:0 30px 80px -20px rgba(38,25,18,.5)}
 dialog::backdrop{background:rgba(38,25,18,.45);backdrop-filter:blur(2px)}
@@ -127,7 +152,7 @@ dialog::backdrop{background:rgba(38,25,18,.45);backdrop-filter:blur(2px)}
 .dlg li{display:grid;grid-template-columns:44px 1fr;gap:14px;align-items:center}
 .dlg li svg{width:44px;height:44px}
 .dlg .acts{display:grid;gap:10px;margin-top:18px}
-.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:18px 0 6px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0 6px}
 .stat{background:var(--mist);border:1px solid var(--line);border-radius:14px;padding:12px 6px;text-align:center}
 .stat b{display:block;font-family:var(--serif);font-size:24px;font-variant-numeric:tabular-nums}
 .stat span{font-size:12.5px;color:var(--ink-2)}
@@ -150,7 +175,10 @@ dialog::backdrop{background:rgba(38,25,18,.45);backdrop-filter:blur(2px)}
     <p class="dateline" id="dateLine"></p>
     <div class="hero" id="hero"></div>
 
-    <h2 class="sec">Today’s puzzles <small id="dailyCount"></small></h2>
+    <h2 class="sec"><span id="dailyTitle">Today’s puzzles</span>
+      <span class="seclt"><small id="dailyCount"></small>
+        <label class="icon-btn cal" title="Pick a date"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><input type="date" id="datePick" aria-label="Pick a date"></label></span></h2>
+    <div class="days" id="days" role="group" aria-label="Choose a day"></div>
     <div class="cards" id="dailyCards"></div>
 
     <h2 class="sec">Endless</h2>
@@ -184,6 +212,7 @@ dialog::backdrop{background:rgba(38,25,18,.45);backdrop-filter:blur(2px)}
     <div class="tools">
       <button class="tool" id="btnUndo"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Undo</button>
       <button class="tool" id="btnRedo"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg>Redo</button>
+      <button class="tool" id="btnHint"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Hint</button>
       <button class="tool" id="btnClear"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Clear</button>
     </div>
     <button class="btn btn-primary submit" id="btnSubmit" hidden>Next</button>
@@ -203,12 +232,15 @@ dialog::backdrop{background:rgba(38,25,18,.45);backdrop-filter:blur(2px)}
   <div class="acts"><button class="btn btn-primary" id="helpClose">Got it</button></div>
 </div></dialog>
 
+<canvas id="confetti" popover="manual" aria-hidden="true"></canvas>
+
 <!-- win -->
 <dialog id="win"><div class="dlg">
   <h2 id="winTitle">Loop closed</h2>
   <p id="winMsg"></p>
   <div class="stats">
     <div class="stat"><b id="wTime">0:00</b><span>Time</span></div>
+    <div class="stat"><b id="wHints">0</b><span>Hints</span></div>
     <div class="stat"><b id="wStat">0</b><span id="wStatL">Streak</span></div>
   </div>
   <div class="acts">
@@ -474,8 +506,8 @@ const dailySeed=(date,diff)=>core.hashStr(`shingoki|${date}|${diff}`);
 /* ---------- state ---------- */
 const G={ // current game
   P:null,pz:null,key:null,mode:null,diff:null,
-  edges:null,undo:[],redo:[],elapsed:0,solved:false,
-  cursor:0,focus:false,pen:null,token:0,job:null,tick:0
+  edges:null,undo:[],redo:[],elapsed:0,hints:0,solved:false,date:null,flash:null,
+  cursor:0,keys:false,pen:null,token:0,job:null,tick:0
 };
 let endlessSize=store.get('endlessSize','easy');
 
@@ -489,21 +521,44 @@ function streak(){
 }
 
 /* ---------- HOME ---------- */
+const ARCHIVE_START='2026-12-01';           // first day with a daily puzzle
+let viewDay=null;                            // which day's dailies the home screen shows
+const parseDay=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const dayLabel=(k,o)=>parseDay(k).toLocaleDateString(undefined,o||{weekday:'short',month:'short',day:'numeric'});
+const savedDaily=(day,k)=>store.get(`save:d:${day}:${k}`,null);
+const solvedCount=day=>Object.keys(DIFFS).filter(k=>{const v=savedDaily(day,k);return v&&v.done}).length;
 function renderHome(){
   const now=new Date(),today=dayKey(now);
+  if(!viewDay||viewDay>today||viewDay<ARCHIVE_START)viewDay=today;
   $('#dateLine').textContent=now.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
   const sk=streak();
   $('#hero').innerHTML=`<span class="chip ${sk?'':'off'}"><i></i>${sk?`${sk}-day streak`:'No streak yet'}</span><span class="chip off"><i></i>${stats().endless} endless solved</span>`;
+
+  // day strip (newest on the right), up to 60 days back, never before the first puzzle
+  const strip=$('#days');strip.innerHTML='';const list=[];
+  for(let i=0;i<60;i++){const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()-i),k=dayKey(d);if(k<ARCHIVE_START)break;list.unshift(k)}
+  if(!list.includes(viewDay))list.unshift(viewDay);
+  list.forEach(k=>{
+    const n=solvedCount(k),b=document.createElement('button');b.className='day';b.setAttribute('aria-pressed',k===viewDay);
+    b.setAttribute('aria-label',`${dayLabel(k,{weekday:'long',month:'long',day:'numeric'})}, ${n} of 3 solved`);
+    b.innerHTML=`<small>${k===today?'Today':dayLabel(k,{weekday:'short'})}</small><b>${parseDay(k).getDate()}</b><span class="dp">${[0,1,2].map(i=>`<i class="${i<n?'on':''}"></i>`).join('')}</span>`;
+    b.onclick=()=>{viewDay=k;renderHome()};strip.appendChild(b);
+  });
+  const sel=strip.querySelector('[aria-pressed="true"]');
+  if(sel)strip.scrollLeft=sel.offsetLeft-(strip.clientWidth-sel.offsetWidth)/2;
+  const pick=$('#datePick');pick.min=ARCHIVE_START;pick.max=today;pick.value=viewDay;
+  $('#dailyTitle').textContent=viewDay===today?'Today’s puzzles':dayLabel(viewDay);
+
   let done=0;const box=$('#dailyCards');box.innerHTML='';
   Object.entries(DIFFS).forEach(([k,c])=>{
-    const sv=store.get(`save:d:${today}:${k}`,null);
+    const sv=savedDaily(viewDay,k);
     let badge='New',cls='';
     if(sv&&sv.done){badge=`Solved · ${fmt(sv.t)}`;cls='done';done++}
     else if(sv&&sv.e&&sv.e.includes('1')){badge=`In progress · ${fmt(sv.t)}`}
     const pips=[1,2,3].map(i=>`<span class="pip ${i<=c.lvl?'on':''}"></span>`).join('');
     const b=document.createElement('button');b.className='card daily';
     b.innerHTML=`<span class="pips" aria-hidden="true">${pips}</span><span><h3>${c.label}</h3><p>${c.note}</p></span><span class="badge ${cls}">${badge}</span>`;
-    b.onclick=()=>openDaily(k);box.appendChild(b);
+    b.onclick=()=>openDaily(k,viewDay);box.appendChild(b);
   });
   $('#dailyCount').textContent=`${done} of 3 solved`;
   const seg=$('#sizeSeg');seg.innerHTML='';
@@ -514,23 +569,23 @@ function renderHome(){
   });
   const cur=store.get('save:e:current',null),has=cur&&!cur.done&&cur.e&&cur.e.includes('1')&&store.get('pz:e:current',null);
   $('#btnResume').hidden=!has;
-  prefetchDaily(today);
+  prefetchDaily(viewDay);
 }
 const prefetching={};
-function prefetchDaily(today){
+function prefetchDaily(day){
   Object.keys(DIFFS).forEach(k=>{
-    const key=`d:${today}:${k}`;
+    const key=`d:${day}:${k}`;
     if(store.get('pz:'+key,null)||prefetching[key])return;
-    prefetching[key]=gen(cfgFor(DIFFS[k],dailySeed(today,k))).then(pz=>{if(pz)store.set('pz:'+key,pz);delete prefetching[key];return pz});
+    prefetching[key]=gen(cfgFor(DIFFS[k],dailySeed(day,k))).then(pz=>{if(pz)store.set('pz:'+key,pz);delete prefetching[key];return pz});
   });
 }
 
 /* ---------- GAME: start ---------- */
 function show(view){$('#home').hidden=view!=='home';$('#game').hidden=view!=='game';window.scrollTo(0,0)}
-async function openDaily(diff){
-  const today=dayKey(),key=`d:${today}:${diff}`;
-  await startGame({key,mode:'daily',diff,title:`${DIFFS[diff].label} · Daily`,sub:new Date().toLocaleDateString(undefined,{month:'short',day:'numeric'})+' · '+DIFFS[diff].note,
-    make:async()=>store.get('pz:'+key,null)||(prefetching[key]?await prefetching[key]:null)||await (G.job=gen(cfgFor(DIFFS[diff],dailySeed(today,diff))))});
+async function openDaily(diff,day){
+  day=day||viewDay||dayKey();const key=`d:${day}:${diff}`;
+  await startGame({key,mode:'daily',diff,date:day,title:`${DIFFS[diff].label} · Daily`,sub:dayLabel(day)+' · '+DIFFS[diff].note,
+    make:async()=>store.get('pz:'+key,null)||(prefetching[key]?await prefetching[key]:null)||await (G.job=gen(cfgFor(DIFFS[diff],dailySeed(day,diff))))});
 }
 async function openEndless(resume){
   const c=SIZES[endlessSize];
@@ -543,7 +598,7 @@ async function openEndless(resume){
 async function startGame(o){
   clearInterval(G.tick);if(G.job&&G.job.cancel)G.job.cancel();
   const token=++G.token;
-  Object.assign(G,{key:o.key,mode:o.mode,diff:o.diff,pz:null,P:null,edges:null,undo:[],redo:[],elapsed:0,solved:false,pen:null,cursor:0});
+  Object.assign(G,{key:o.key,mode:o.mode,diff:o.diff,pz:null,P:null,edges:null,undo:[],redo:[],elapsed:0,hints:0,solved:false,flash:null,keys:false,pen:null,cursor:0,date:o.date||null});
   $('#gTitle').textContent=o.title;$('#gSub').textContent=o.sub;$('#timer').textContent='0:00';
   $('#svg').innerHTML='';$('#loading').hidden=false;
   $('#loadMsg').textContent='Tracing a fresh loop…';updateButtons();show('game');
@@ -555,7 +610,7 @@ async function startGame(o){
   const sv=store.get('save:'+G.key,null);
   if(sv&&sv.e&&sv.e.length===G.P.ne&&!o.fresh){
     for(let i=0;i<G.P.ne;i++)G.edges[i]=sv.e[i]==='1'?1:0;
-    G.elapsed=sv.t||0;G.solved=!!sv.done;
+    G.elapsed=sv.t||0;G.hints=sv.h||0;G.solved=!!sv.done;
   }
   buildBoard();draw();
   startTimer();updateButtons();
@@ -573,7 +628,7 @@ function startTimer(){
 }
 function save(){
   if(!G.pz||!G.edges)return;
-  store.set('save:'+G.key,{e:Array.from(G.edges).join(''),t:G.elapsed,done:G.solved});
+  store.set('save:'+G.key,{e:Array.from(G.edges).join(''),t:G.elapsed,h:G.hints,done:G.solved});
 }
 
 /* ---------- board rendering ---------- */
@@ -653,24 +708,41 @@ function problems(){
   // a finished ring that misses a circle or breaks a clue
   const v=core.validate(G.P,E,ct,cn);
   if(v.loops===1&&!v.over.length&&!v.dead.length)v.bad.forEach(i=>badClue.add(i));
-  return {badEdge,badClue};
+  // clues that are provably right: the dot has two lines and both straight runs end at a turn
+  const goodClue=new Set();
+  for(let i=0;i<N;i++){
+    if(!ct[i]||badClue.has(i)||deg[i]!==2)continue;
+    const dirs=[];for(let d=0;d<4;d++){const x=ed[i*4+d];if(x>=0&&E[x])dirs.push(d)}
+    const straight=dirs[0]%2===dirs[1]%2;
+    if(ct[i]===1?!straight:straight)continue;
+    let total=0,closed=true;
+    for(const d of dirs){
+      let c=i,len=0;
+      for(;;){const x=ed[c*4+d];if(x<0||!E[x])break;len++;c=nd[c*4+d]}
+      if(deg[c]!==2){closed=false;break}
+      total+=len;
+    }
+    if(closed&&total===cn[i])goodClue.add(i);
+  }
+  return {badEdge,badClue,goodClue};
 }
 function draw(){
   if(!G.P)return;
   const {ends,ne}=G.P;let s='',win=G.solved?loopOrder():null,delay=null;
-  const pr=G.solved?{badEdge:new Uint8Array(ne),badClue:new Set()}:problems();
+  const pr=G.solved?{badEdge:new Uint8Array(ne),badClue:new Set(),goodClue:new Set(G.pz.ct.map((v,i)=>v?i:-1).filter(i=>i>=0))}:problems();
   if(win){delay=new Map();win.forEach((k,i)=>delay.set(k,i))}
   for(let k=0;k<ne;k++)if(G.edges[k]){
     const [x1,y1]=dotXY(ends[k*2]),[x2,y2]=dotXY(ends[k*2+1]);
     const st=delay?` style="animation-delay:${(delay.get(k)||0)*28}ms"`:'';
-    s+=`<line class="edge${pr.badEdge[k]?' bad':''}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"${st}/>`;
+    s+=`<line class="edge${pr.badEdge[k]?' bad':''}${G.flash&&G.flash.k===k&&G.flash.add?' hintedge':''}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"${st}/>`;
   }
+  if(G.flash&&!G.flash.add){const [x1,y1]=dotXY(ends[G.flash.k*2]),[x2,y2]=dotXY(ends[G.flash.k*2+1]);s+=`<line class="edge ghost" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`}
   $('#edgesG').innerHTML=s;
   $('#edgesG').classList.toggle('win',G.solved);
-  svg.querySelectorAll('#cluesG text').forEach(t=>t.classList.toggle('bad',pr.badClue.has(+t.dataset.i)));
+  svg.querySelectorAll('#cluesG text').forEach(t=>{const i=+t.dataset.i;t.classList.toggle('bad',pr.badClue.has(i));t.classList.toggle('good',pr.goodClue.has(i))});
   let fx='';
   if(G.pen!=null){const [x,y]=dotXY(G.pen);fx+=`<circle class="pen" cx="${x}" cy="${y}" r="46"/>`}
-  if(G.focus&&G.pen==null){const [x,y]=dotXY(G.cursor);fx+=`<circle class="cursor" cx="${x}" cy="${y}" r="22"/>`}
+  if(G.keys&&G.pen==null){const [x,y]=dotXY(G.cursor);fx+=`<circle class="cursor" cx="${x}" cy="${y}" r="22"/>`}
   $('#fxG').innerHTML=fx;
 }
 function updateButtons(){
@@ -678,6 +750,7 @@ function updateButtons(){
   $('#btnUndo').disabled=!G.undo.length||G.solved;
   $('#btnRedo').disabled=!G.redo.length||G.solved;
   $('#btnClear').disabled=!has||G.solved;
+  $('#btnHint').disabled=!ready||G.solved;
   $('#btnSubmit').hidden=!G.solved;
   $('#btnSubmit').textContent=G.mode==='endless'?'Next puzzle':'Back to puzzles';
 }
@@ -711,7 +784,7 @@ function nearestEdge(gx,gy){
 let drag=null;
 function onDown(ev){
   if(!G.pz||G.solved||ev.button>0)return;
-  svg.focus({preventScroll:true});
+  G.keys=false;svg.focus({preventScroll:true});
   const [gx,gy]=toGrid(ev),nd=nearestDot(gx,gy);
   drag={before:G.edges.slice(),last:nd.dist<0.45?nd.i:null,mode:null,moved:false,gx,gy,id:ev.pointerId};
   try{svg.setPointerCapture(ev.pointerId)}catch(e){}
@@ -723,6 +796,7 @@ function stepTo(from,to){
   G.edges[e]=drag.mode==='draw'?1:0;return true;
 }
 function onMove(ev){
+  if(drag&&ev.pointerType==='mouse'&&ev.buttons===0){onUp(ev);return}   // button released outside: never leave a ring behind
   if(!drag||drag.last==null)return;
   const [gx,gy]=toGrid(ev),nd=nearestDot(gx,gy),W=G.P.W;
   if(Math.hypot(gx-drag.gx,gy-drag.gy)>0.3)drag.travel=true;   // moved too far to count as a tap
@@ -757,6 +831,7 @@ function onKey(ev){
   if(!G.pz||G.solved)return;
   const m={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[ev.key];
   if(!m)return;ev.preventDefault();
+  if(!G.keys){G.keys=true;draw();return}   // first key press just shows the cursor
   const W=G.P.W,H=G.P.H,r=(G.cursor/W)|0,c=G.cursor%W,nr=r+m[1],nc=c+m[0];
   if(nr<0||nr>=H||nc<0||nc>=W)return;
   const ni=nr*W+nc;
@@ -771,6 +846,21 @@ function clearAll(){
   if(!G.edges.some(v=>v))return;
   const before=G.edges.slice();G.edges.fill(0);commit(before);draw();
 }
+function hint(){
+  if(G.solved||!G.pz)return;
+  const sol=G.pz.sol,before=G.edges.slice(),missing=[],extra=[];
+  for(let k=0;k<sol.length;k++){if(sol[k]&&!G.edges[k])missing.push(k);if(!sol[k]&&G.edges[k])extra.push(k)}
+  const rnd=a=>a[(Math.random()*a.length)|0];let pick=-1,add=true;
+  if(extra.length){pick=rnd(extra);add=false}
+  else if(missing.length){
+    const {ends}=G.P,deg=degrees(),touch=missing.filter(k=>deg[ends[k*2]]||deg[ends[k*2+1]]);
+    pick=rnd(touch.length?touch:missing);
+  }
+  if(pick<0)return;
+  G.edges[pick]=add?1:0;G.hints++;G.flash={k:pick,add};
+  commit(before);draw();
+  const f=G.flash;setTimeout(()=>{if(G.flash===f){G.flash=null;draw()}},950);
+}
 /* Auto-submit: every change is checked, and a correct single loop wins on the spot. */
 function checkSolved(){
   if(!G.pz||G.solved)return;
@@ -782,21 +872,48 @@ function win(){
   const st=stats();
   let l3,v3;
   if(G.mode==='daily'){
-    const t=dayKey();if(!st.days.includes(t)){st.days.push(t);st.days=st.days.slice(-400)}
+    const t=dayKey();   // only a puzzle finished on its own day extends the streak
+    if(G.date===t&&!st.days.includes(t)){st.days.push(t);st.days=st.days.slice(-400)}
     store.set('stats',st);l3='Day streak';v3=streak();
   }else{
     st.endless=(st.endless||0)+1;store.set('stats',st);l3='Solved total';v3=st.endless;
   }
   if(navigator.vibrate)try{navigator.vibrate([10,30,10,30,18])}catch(e){}
-  $('#wTime').textContent=fmt(G.elapsed);$('#wStat').textContent=v3;$('#wStatL').textContent=l3;
-  $('#winMsg').textContent=G.mode==='daily'?`${DIFFS[G.diff].label} daily complete. ${Object.keys(DIFFS).filter(k=>(store.get(`save:d:${dayKey()}:${k}`,{}).done)).length} of 3 solved today.`:'One continuous loop, every clue satisfied.';
+  $('#wTime').textContent=fmt(G.elapsed);$('#wHints').textContent=G.hints;$('#wStat').textContent=v3;$('#wStatL').textContent=l3;
+  $('#winMsg').textContent=G.mode==='daily'?`${DIFFS[G.diff].label} daily complete. ${solvedCount(G.date)} of 3 solved ${G.date===dayKey()?'today':'for '+dayLabel(G.date,{month:'short',day:'numeric'})}.`:'One continuous loop, every clue satisfied.';
   const nx=G.mode==='daily'?nextDaily():null;
   $('#winPrimary').textContent=G.mode==='endless'?'Next puzzle':(nx?`Play ${DIFFS[nx].label}`:'Back to puzzles');
-  $('#winPrimary').onclick=()=>{$('#win').close();if(G.mode==='endless')openEndless(false);else if(nx)openDaily(nx);else{show('home');renderHome()}};
+  $('#winPrimary').onclick=()=>{$('#win').close();if(G.mode==='endless')openEndless(false);else if(nx)openDaily(nx,G.date);else{show('home');renderHome()}};
   $('#winSecondary').onclick=()=>{$('#win').close();show('home');renderHome()};
-  setTimeout(()=>{try{$('#win').showModal()}catch(e){}},1400);
+  setTimeout(()=>{try{$('#win').showModal()}catch(e){}confetti()},1400);
 }
-function nextDaily(){const t=dayKey();return Object.keys(DIFFS).find(k=>k!==G.diff&&!(store.get(`save:d:${t}:${k}`,{}).done))||null}
+function confetti(){
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const cv=$('#confetti');try{cv.showPopover()}catch(e){}
+  const dpr=Math.min(window.devicePixelRatio||1,2),W=innerWidth,H=innerHeight;
+  cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
+  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
+  const cols=['#1E513B','#F2EDE2','#CE6547','#8B9E90','#261912','#7CC4A0'],n=Math.min(170,Math.round(W/3.2)),ps=[];
+  for(let i=0;i<n;i++){
+    const left=i%2===0,sp=0.7+Math.random()*0.6;
+    ps.push({x:left?-8:W+8,y:H*(0.62+Math.random()*0.2),vx:(left?1:-1)*(3+Math.random()*7)*sp,vy:-(8+Math.random()*11)*sp,
+      w:6+Math.random()*7,h:4+Math.random()*6,r:Math.random()*6.28,vr:(Math.random()-0.5)*0.4,wob:Math.random()*6.28,c:cols[i%cols.length]});
+  }
+  const t0=performance.now();let last=t0;
+  (function frame(now){
+    const dt=Math.min(32,now-last)/16.67;last=now;g.clearRect(0,0,W,H);let alive=0;
+    for(const p of ps){
+      p.vy+=0.27*dt;p.vx*=Math.pow(0.992,dt);p.x+=p.vx*dt;p.y+=p.vy*dt;p.r+=p.vr*dt;p.wob+=0.12*dt;
+      if(p.y>H+24||now-t0>4500)continue;
+      alive++;g.save();g.translate(p.x,p.y);g.rotate(p.r);g.scale(1,Math.cos(p.wob));
+      g.fillStyle=p.c;g.fillRect(-p.w/2,-p.h/2,p.w,p.h);
+      if(p.c==='#F2EDE2'){g.strokeStyle='rgba(38,25,18,.35)';g.lineWidth=1;g.strokeRect(-p.w/2,-p.h/2,p.w,p.h)}
+      g.restore();
+    }
+    if(alive)requestAnimationFrame(frame);else{g.clearRect(0,0,W,H);try{cv.hidePopover()}catch(e){}}
+  })(t0);
+}
+function nextDaily(){return Object.keys(DIFFS).find(k=>k!==G.diff&&!(savedDaily(G.date,k)||{}).done)||null}
 
 /* ---------- wiring ---------- */
 function init(){
@@ -804,15 +921,17 @@ function init(){
   s.addEventListener('pointerdown',onDown);s.addEventListener('pointermove',onMove);
   s.addEventListener('pointerup',onUp);s.addEventListener('pointercancel',onCancel);
   s.addEventListener('keydown',onKey);
-  s.addEventListener('focus',()=>{G.focus=s.matches(':focus-visible');draw()});s.addEventListener('blur',()=>{G.focus=false;draw()});
+  s.addEventListener('blur',()=>{G.keys=false;draw()});s.addEventListener('lostpointercapture',()=>onUp());
   s.addEventListener('contextmenu',e=>e.preventDefault());
-  $('#btnUndo').onclick=undo;$('#btnRedo').onclick=redo;$('#btnClear').onclick=clearAll;$('#btnSubmit').onclick=next;
+  $('#btnUndo').onclick=undo;$('#btnRedo').onclick=redo;$('#btnClear').onclick=clearAll;$('#btnHint').onclick=hint;$('#btnSubmit').onclick=next;
   $('#btnBack').onclick=()=>{save();clearInterval(G.tick);G.token++;if(G.job&&G.job.cancel)G.job.cancel();show('home');renderHome()};
   $('#btnHelp').onclick=()=>$('#help').showModal();$('#helpClose').onclick=()=>$('#help').close();
   $('#btnEndless').onclick=()=>openEndless(false);$('#btnResume').onclick=()=>openEndless(true);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
   window.addEventListener('pagehide',save);
   document.addEventListener('keydown',e=>{if(!$('#game').hidden&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redo():undo()}});
+  $('#datePick').onchange=e=>{const v=e.target.value;if(v){viewDay=v<ARCHIVE_START?ARCHIVE_START:(v>dayKey()?dayKey():v);renderHome()}};
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('#home').hidden)renderHome()});
   renderHome();
   if(!store.get('seenHelp',false)){store.set('seenHelp',true);setTimeout(()=>{try{$('#help').showModal()}catch(e){}},400)}
 }
