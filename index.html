@@ -134,6 +134,7 @@ h1,h2,h3,p{margin:0}
 @keyframes flash{0%{stroke-width:30;opacity:.4}100%{stroke-width:15;opacity:1}}
 @keyframes fade{from{opacity:1}to{opacity:0}}
 .edge.bad{stroke:var(--coral)}
+.xmark{stroke:var(--bark);stroke-width:6;stroke-linecap:round;opacity:.55;pointer-events:none}
 .edge,.num{transition:stroke .15s,fill .15s}
 .cursor{fill:none;stroke:var(--moss);stroke-width:5;opacity:.75}
 .pen{fill:var(--moss);opacity:.16}
@@ -228,7 +229,7 @@ dialog::backdrop{background:rgba(38,25,18,.45);backdrop-filter:blur(2px)}
     <li><svg viewBox="0 0 44 44"><path d="M4 40V22h18" fill="none" stroke="#1E513B" stroke-width="7" stroke-linejoin="round" transform="translate(0,-2)"/><path d="M22 20h18" stroke="#1E513B" stroke-width="7"/><circle cx="22" cy="20" r="14" fill="#261912"/><text x="22" y="21" text-anchor="middle" dominant-baseline="central" font-family="Fraunces,Georgia,serif" font-weight="700" font-size="17" fill="#F2EDE2">5</text></svg><span><b>Black circle:</b> the loop turns here. The number is the two straight arms leaving it, added together.</span></li>
     <li><svg viewBox="0 0 44 44"><circle cx="8" cy="8" r="3" fill="#8B9E90"/><circle cx="36" cy="8" r="3" fill="#8B9E90"/><circle cx="8" cy="36" r="3" fill="#8B9E90"/><circle cx="36" cy="36" r="3" fill="#CE6547"/><path d="M8 8L36 8L36 36" fill="none" stroke="#1E513B" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg><span><b>Every circle</b> must be visited. Dots without circles are free. A coral number or line means a rule is broken. The puzzle checks itself the moment your loop is right.</span></li>
   </ul>
-  <p><b>Controls:</b> drag from dot to dot to draw, or tap a line to toggle it. Dragging over an existing line erases it.</p>
+  <p><b>Controls:</b> drag from dot to dot to draw, or tap a line to place it. Tap a line a second time to mark it with an X (no line here), and a third time to clear it. X marks are notes for your own deduction, and they also let a clue turn green once its straight runs are blocked off. Dragging over an existing line erases it.</p>
   <div class="acts"><button class="btn btn-primary" id="helpClose">Got it</button></div>
 </div></dialog>
 
@@ -752,7 +753,7 @@ async function startGame(o){
   G.pz=pz;G.P=core.makeGrid(pz.W,pz.H);G.edges=new Uint8Array(G.P.ne);
   const sv=store.get('save:'+G.key,null);
   if(sv&&sv.e&&sv.e.length===G.P.ne&&!o.fresh){
-    for(let i=0;i<G.P.ne;i++)G.edges[i]=sv.e[i]==='1'?1:0;
+    for(let i=0;i<G.P.ne;i++)G.edges[i]=sv.e[i]==='1'?1:sv.e[i]==='2'?2:0;
     G.elapsed=sv.t||0;G.hints=sv.h||0;G.solved=!!sv.done;
   }
   buildBoard();draw();
@@ -812,25 +813,27 @@ function layoutNums(){
 }
 if(document.fonts&&document.fonts.load){document.fonts.load("700 37px Fraunces").then(layoutNums).catch(()=>{});document.fonts.ready.then(layoutNums)}
 const dotXY=i=>[PADV+(i%G.P.W)*SP,PADV+((i/G.P.W)|0)*SP];
+/* G.edges: 0 empty, 1 line, 2 X (a mark meaning "no line here"). Everything that judges the loop sees lines only. */
+const lines=()=>G.edges.map(v=>v===1?1:0);
 function degrees(){
   const d=new Uint8Array(G.P.N),{ends,ne}=G.P;
-  for(let k=0;k<ne;k++)if(G.edges[k]){d[ends[k*2]]++;d[ends[k*2+1]]++}
+  for(let k=0;k<ne;k++)if(G.edges[k]===1){d[ends[k*2]]++;d[ends[k*2+1]]++}
   return d;
 }
 function loopOrder(){ // edge order along the loop, for the win animation
-  const {ends,ne,ed,nd}=G.P,start=(()=>{for(let k=0;k<ne;k++)if(G.edges[k])return k;return -1})();
+  const {ends,ne,ed,nd}=G.P,L=lines(),start=(()=>{for(let k=0;k<ne;k++)if(L[k])return k;return -1})();
   if(start<0)return [];
   const order=[start];let prev=start,cur=ends[start*2+1];
   for(let n=0;n<ne;n++){
     let nxt=-1,nc=-1;
-    for(let d=0;d<4;d++){const x=ed[cur*4+d];if(x>=0&&x!==prev&&G.edges[x]){nxt=x;nc=nd[cur*4+d];break}}
+    for(let d=0;d<4;d++){const x=ed[cur*4+d];if(x>=0&&x!==prev&&L[x]){nxt=x;nc=nd[cur*4+d];break}}
     if(nxt<0||nxt===start)break;order.push(nxt);prev=nxt;cur=nc;
   }
   return order;
 }
 /* What is wrong right now? Returns coral edges and clue dots, with no false alarms on unfinished work. */
 function problems(){
-  const {N,ne,ends,ed,nd}=G.P,{ct,cn}=G.pz,deg=degrees(),E=G.edges;
+  const {N,ne,ends,ed,nd}=G.P,{ct,cn}=G.pz,deg=degrees(),E=lines(),X=G.edges;
   const badEdge=new Uint8Array(ne),badClue=new Set();
   let total=0;
   for(let k=0;k<ne;k++)if(E[k]){total++;if(deg[ends[k*2]]>2||deg[ends[k*2+1]]>2)badEdge[k]=1}
@@ -846,7 +849,7 @@ function problems(){
   }
   // clues: an edge is surely absent once either end already has two lines
   const S=new Uint8Array(ne).fill(2);
-  for(let k=0;k<ne;k++){if(E[k])S[k]=1;else if(deg[ends[k*2]]>=2||deg[ends[k*2+1]]>=2)S[k]=0}
+  for(let k=0;k<ne;k++){if(E[k])S[k]=1;else if(X[k]===2)S[k]=0;else if(deg[ends[k*2]]>=2||deg[ends[k*2+1]]>=2)S[k]=0}
   for(let i=0;i<N;i++)if(ct[i]&&!core.clueOK(G.P,S,i,ct[i],cn[i]))badClue.add(i);
   // a finished ring that misses a circle or breaks a clue
   const v=core.validate(G.P,E,ct,cn);
@@ -862,7 +865,8 @@ function problems(){
     for(const d of dirs){
       let c=i,len=0;
       for(;;){const x=ed[c*4+d];if(x<0||!E[x])break;len++;c=nd[c*4+d]}
-      if(deg[c]!==2){closed=false;break}
+      const nx=ed[c*4+d];   // the run also ends where the next edge straight ahead is marked X
+      if(deg[c]!==2&&!(nx>=0&&X[nx]===2)){closed=false;break}
       total+=len;
     }
     if(closed&&total===cn[i])goodClue.add(i);
@@ -874,7 +878,11 @@ function draw(){
   const {ends,ne}=G.P;let s='',win=G.solved?loopOrder():null,delay=null;
   const pr=G.solved?{badEdge:new Uint8Array(ne),badClue:new Set(),goodClue:new Set(G.pz.ct.map((v,i)=>v?i:-1).filter(i=>i>=0))}:problems();
   if(win){delay=new Map();win.forEach((k,i)=>delay.set(k,i))}
-  for(let k=0;k<ne;k++)if(G.edges[k]){
+  if(!G.solved)for(let k=0;k<ne;k++)if(G.edges[k]===2){
+    const [x1,y1]=dotXY(ends[k*2]),[x2,y2]=dotXY(ends[k*2+1]),mx=(x1+x2)/2,my=(y1+y2)/2,q=13;
+    s+=`<path class="xmark" d="M${mx-q} ${my-q}L${mx+q} ${my+q}M${mx+q} ${my-q}L${mx-q} ${my+q}"/>`;
+  }
+  for(let k=0;k<ne;k++)if(G.edges[k]===1){
     const [x1,y1]=dotXY(ends[k*2]),[x2,y2]=dotXY(ends[k*2+1]);
     const st=delay?` style="animation-delay:${(delay.get(k)||0)*28}ms"`:'';
     s+=`<line class="edge${pr.badEdge[k]?' bad':''}${G.flash&&G.flash.k===k&&G.flash.add?' hintedge':''}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"${st}/>`;
@@ -935,8 +943,10 @@ function onDown(ev){
 }
 function stepTo(from,to){
   const e=edgeBetween(from,to);if(e<0)return false;
-  if(drag.mode==null)drag.mode=G.edges[e]?'erase':'draw';
-  G.edges[e]=drag.mode==='draw'?1:0;return true;
+  if(drag.mode==null)drag.mode=G.edges[e]===1?'erase':'draw';
+  // dragging draws over empty edges and erases lines, but never overwrites an X
+  if(drag.mode==='draw'){if(G.edges[e]===0)G.edges[e]=1}else if(G.edges[e]===1)G.edges[e]=0;
+  return true;
 }
 function onMove(ev){
   if(drag&&ev.pointerType==='mouse'&&ev.buttons===0){onUp(ev);return}   // button released outside: never leave a ring behind
@@ -962,8 +972,8 @@ function onMove(ev){
 function onUp(ev){
   if(!drag)return;
   const d=drag;drag=null;G.pen=null;
-  if(!d.moved&&!d.travel){ // tap: toggle nearest edge
-    const k=nearestEdge(d.gx,d.gy);if(k>=0)G.edges[k]=G.edges[k]?0:1;
+  if(!d.moved&&!d.travel){ // tap: empty → line → X → empty
+    const k=nearestEdge(d.gx,d.gy);if(k>=0)G.edges[k]=(G.edges[k]+1)%3;
   }
   commit(d.before);draw();
 }
@@ -978,7 +988,7 @@ function onKey(ev){
   const W=G.P.W,H=G.P.H,r=(G.cursor/W)|0,c=G.cursor%W,nr=r+m[1],nc=c+m[0];
   if(nr<0||nr>=H||nc<0||nc>=W)return;
   const ni=nr*W+nc;
-  if(ev.shiftKey){const before=G.edges.slice(),e=edgeBetween(G.cursor,ni);if(e>=0){G.edges[e]=G.edges[e]?0:1;commit(before)}}
+  if(ev.shiftKey){const before=G.edges.slice(),e=edgeBetween(G.cursor,ni);if(e>=0){G.edges[e]=(G.edges[e]+1)%3;commit(before)}}
   G.cursor=ni;draw();
 }
 
@@ -992,7 +1002,7 @@ function clearAll(){
 function hint(){
   if(G.solved||!G.pz)return;
   const sol=G.pz.sol,before=G.edges.slice(),missing=[],extra=[];
-  for(let k=0;k<sol.length;k++){if(sol[k]&&!G.edges[k])missing.push(k);if(!sol[k]&&G.edges[k])extra.push(k)}
+  for(let k=0;k<sol.length;k++){if(sol[k]&&G.edges[k]!==1)missing.push(k);if(!sol[k]&&G.edges[k]===1)extra.push(k)}
   const rnd=a=>a[(Math.random()*a.length)|0];let pick=-1,add=true;
   if(extra.length){pick=rnd(extra);add=false}
   else if(missing.length){
@@ -1007,7 +1017,7 @@ function hint(){
 /* Auto-submit: every change is checked, and a correct single loop wins on the spot. */
 function checkSolved(){
   if(!G.pz||G.solved)return;
-  if(core.validate(G.P,G.edges,G.pz.ct,G.pz.cn).ok)win();
+  if(core.validate(G.P,lines(),G.pz.ct,G.pz.cn).ok)win();
 }
 function next(){return G.mode==='endless'?openEndless(false):(show('home'),renderHome())}
 function win(){
